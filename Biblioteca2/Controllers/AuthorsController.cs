@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Biblioteca2.Models;
@@ -13,12 +12,30 @@ public class AuthorsController : Controller
     }
 
     // GET: AUTHORS
-    public async Task<IActionResult> Index()    
+    public async Task<IActionResult> Index()
     {
         return View(await _context.Author.ToListAsync());
     }
 
-    // GET: AUTHORS/Details/5
+    // GET: AUTHORS/Details/5 (vechea variantă - comentată)
+    //public async Task<IActionResult> Details(int? id)
+    //{
+    //    if (id == null)
+    //    {
+    //        return NotFound();
+    //    }
+
+    //    var author = await _context.Author
+    //        .FirstOrDefaultAsync(m => m.ID == id);
+    //    if (author == null)
+    //    {
+    //        return NotFound();
+    //    }
+
+    //    return View(author);
+    //}
+
+    // GET: AUTHORS/Details/5 (Misiunea 3: proiecție SQL + [V4] B0 cea mai comandată carte a autorului)
     public async Task<IActionResult> Details(int? id)
     {
         if (id == null)
@@ -26,14 +43,42 @@ public class AuthorsController : Controller
             return NotFound();
         }
 
-        var author = await _context.Author
-            .FirstOrDefaultAsync(m => m.ID == id);
-        if (author == null)
+        var vm = await _context.Author
+            .Where(a => a.ID == id)
+            .Select(a => new AuthorDetailsViewModel
+            {
+                ID = a.ID,
+                FirstName = a.FirstName,
+                LastName = a.LastName,
+                Books = a.Books
+                    .OrderBy(b => b.Title)
+                    .Select(b => new AuthorBookRow(
+                        b.ID,
+                        b.Title,
+                        b.Genre != null ? b.Genre.Name : "",
+                        b.Price,
+                        b.Orders.Count))
+                    .ToList(),
+                TotalOrders = a.Books.SelectMany(b => b.Orders).Count(),
+                MostOrderedBookTitle = a.Books
+                    .OrderByDescending(b => b.Orders.Count)
+                    .ThenBy(b => b.Title)
+                    .Select(b => b.Title)
+                    .FirstOrDefault(),
+                MostOrderedBookCount = a.Books
+                    .OrderByDescending(b => b.Orders.Count)
+                    .Select(b => b.Orders.Count)
+                    .FirstOrDefault()
+            })
+            .AsNoTracking()
+            .FirstOrDefaultAsync();
+
+        if (vm == null)
         {
             return NotFound();
         }
 
-        return View(author);
+        return View(vm);
     }
 
     // GET: AUTHORS/Create

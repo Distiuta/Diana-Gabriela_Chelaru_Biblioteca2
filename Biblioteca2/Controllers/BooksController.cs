@@ -85,12 +85,49 @@ public class BooksController : Controller
     //    return View(rows);
     //}
 
-    // GET: BOOKS (Misiunea 3 - versiunea 2: paginare + sortare + căutare)
+    // GET: BOOKS (Misiunea 3 - versiunea 2: paginare + sortare fără sortare autor - comentată)
+    //public async Task<IActionResult> Index(string? sortOrder, string? currentFilter,
+    //                                       string? searchString, int? pageNumber)
+    //{
+    //    ViewData["CurrentSort"] = sortOrder;
+    //    ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
+    //    ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
+
+    //    if (searchString != null) pageNumber = 1;
+    //    else searchString = currentFilter;
+    //    ViewData["CurrentFilter"] = searchString;
+
+    //    var books = _context.Book.AsQueryable();
+
+    //    if (!string.IsNullOrEmpty(searchString))
+    //        books = books.Where(b => b.Title.Contains(searchString));
+
+    //    books = sortOrder switch
+    //    {
+    //        "title" => books.OrderBy(b => b.Title),
+    //        "title_desc" => books.OrderByDescending(b => b.Title),
+    //        "price" => books.OrderBy(b => b.Price),
+    //        "price_desc" => books.OrderByDescending(b => b.Price),
+    //        _ => books.OrderByDescending(b => b.Year) // [V2] B0: an, descrescător
+    //    };
+
+    //    var rows = books
+    //        .Select(b => new BookListItem(b.ID, b.Title,
+    //            b.Author != null ? b.Author.FirstName + " " + b.Author.LastName : "",
+    //            b.Genre != null ? b.Genre.Name : "",
+    //            b.Price, b.Orders.Count));
+
+    //    const int pageSize = 9; // [V1] A4: 9 cărți pe pagină
+    //    return View(await PaginatedList<BookListItem>.CreateAsync(rows, pageNumber ?? 1, pageSize));
+    //}
+
+    // GET: BOOKS (Misiunea 3 - versiunea 3: paginare + sortare inclusiv după autor + căutare)
     public async Task<IActionResult> Index(string? sortOrder, string? currentFilter,
                                            string? searchString, int? pageNumber)
     {
         ViewData["CurrentSort"] = sortOrder;
         ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
+        ViewData["AuthorSortParm"] = sortOrder == "author" ? "author_desc" : "author";
         ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
 
         if (searchString != null) pageNumber = 1;
@@ -106,6 +143,8 @@ public class BooksController : Controller
         {
             "title" => books.OrderBy(b => b.Title),
             "title_desc" => books.OrderByDescending(b => b.Title),
+            "author" => books.OrderBy(b => b.Author!.LastName).ThenBy(b => b.Author!.FirstName),
+            "author_desc" => books.OrderByDescending(b => b.Author!.LastName).ThenByDescending(b => b.Author!.FirstName),
             "price" => books.OrderBy(b => b.Price),
             "price_desc" => books.OrderByDescending(b => b.Price),
             _ => books.OrderByDescending(b => b.Year) // [V2] B0: an, descrescător
