@@ -1,21 +1,56 @@
-
+using Biblioteca2.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Biblioteca2.Models;
+using System.Diagnostics;
 
 public class BooksController : Controller
 {
     private readonly LibraryContext _context;
+    private readonly ILogger<BooksController> _logger;
 
-    public BooksController(LibraryContext context)
+    public BooksController(LibraryContext context, ILogger<BooksController> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     // GET: BOOKS
-    public async Task<IActionResult> Index()    
+    public async Task<IActionResult> Index()
     {
-        return View(await _context.Book.ToListAsync());
+        var sw = Stopwatch.StartNew();
+
+        // === VARIANTA A (fără Include) ===
+        //var books = await _context.Book.ToListAsync();
+        //var rows = books.Select(b => new BookRow(b.Title,
+               // b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
+
+        // === VARIANTA B (eager loading - comentată) ===
+         //var books = await _context.Book
+             //.Include(b => b.Author).Include(b => b.Orders)
+            //.ToListAsync();
+        //var rows = books.Select(b => new BookRow(b.Title,
+                // b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
+
+        // === VARIANTA C (încărcare explicită în buclă - comentată) ===
+         //var books = await _context.Book.ToListAsync();
+         //foreach (var b in books)
+        //{
+           //  var e = _context.Entry(b);
+           //  await e.Reference(x => x.Author).LoadAsync();
+            // await e.Collection(x => x.Orders).LoadAsync();
+       //  }
+        // var rows = books.Select(b => new BookRow(b.Title,
+             //   b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
+
+        // === VARIANTA D (proiecție - comentată) ===
+         //var rows = await _context.Book
+          //  .Select(b => new BookRow(b.Title,
+            //    b.Author!.FirstName + " " + b.Author.LastName,
+           //     b.Orders.Count))
+           //  .ToListAsync();
+
+        _logger.LogInformation("Index: {Ms} ms", sw.ElapsedMilliseconds);
+        return View(rows);
     }
 
     // GET: BOOKS/Details/5
@@ -43,11 +78,9 @@ public class BooksController : Controller
     }
 
     // POST: BOOKS/Create
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("ID,Title,Author,Price,GenreID,Genre")] Book book)
+    public async Task<IActionResult> Create([Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
     {
         if (ModelState.IsValid)
         {
@@ -75,11 +108,9 @@ public class BooksController : Controller
     }
 
     // POST: BOOKS/Edit/5
-    // To protect from overposting attacks, enable the specific properties you want to bind to.
-    // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Author,Price,GenreID,Genre")] Book book)
+    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
     {
         if (id != book.ID)
         {
