@@ -1,5 +1,6 @@
 using Biblioteca2.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 
@@ -22,32 +23,32 @@ public class BooksController : Controller
         // === VARIANTA A (fără Include) ===
         //var books = await _context.Book.ToListAsync();
         //var rows = books.Select(b => new BookRow(b.Title,
-               // b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
+        //        b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
 
         // === VARIANTA B (eager loading - comentată) ===
-         //var books = await _context.Book
-             //.Include(b => b.Author).Include(b => b.Orders)
-            //.ToListAsync();
+        //var books = await _context.Book
+        //    .Include(b => b.Author).Include(b => b.Orders)
+        //    .ToListAsync();
         //var rows = books.Select(b => new BookRow(b.Title,
-                // b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
+        //        b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
 
         // === VARIANTA C (încărcare explicită în buclă - comentată) ===
-         //var books = await _context.Book.ToListAsync();
-         //foreach (var b in books)
+        //var books = await _context.Book.ToListAsync();
+        //foreach (var b in books)
         //{
-           //  var e = _context.Entry(b);
-           //  await e.Reference(x => x.Author).LoadAsync();
-            // await e.Collection(x => x.Orders).LoadAsync();
-       //  }
-        // var rows = books.Select(b => new BookRow(b.Title,
-             //   b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
+        //    var e = _context.Entry(b);
+        //    await e.Reference(x => x.Author).LoadAsync();
+        //    await e.Collection(x => x.Orders).LoadAsync();
+        //}
+        //var rows = books.Select(b => new BookRow(b.Title,
+        //       b.Author?.LastName ?? "(gol)", b.Orders.Count)).ToList();
 
-        // === VARIANTA D (proiecție - comentată) ===
-         //var rows = await _context.Book
-          //  .Select(b => new BookRow(b.Title,
-            //    b.Author!.FirstName + " " + b.Author.LastName,
-           //     b.Orders.Count))
-           //  .ToListAsync();
+        // === VARIANTA D (proiecție - activă) ===
+        var rows = await _context.Book
+           .Select(b => new BookRow(b.Title,
+               b.Author!.FirstName + " " + b.Author.LastName,
+               b.Orders.Count))
+             .ToListAsync();
 
         _logger.LogInformation("Index: {Ms} ms", sw.ElapsedMilliseconds);
         return View(rows);
@@ -104,40 +105,58 @@ public class BooksController : Controller
         {
             return NotFound();
         }
-        return View(book);
+
+        var vm = new BookEditViewModel
+        {
+            ID = book.ID,
+            Title = book.Title,
+            Year = book.Year,
+            Price = book.Price,
+            Description = book.Description,
+            AuthorID = book.AuthorID,
+            GenreID = book.GenreID
+        };
+
+        ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", book.AuthorID);
+        ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name", book.GenreID);
+        return View(vm);
     }
 
-    // POST: BOOKS/Edit/5
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
+    // POST: BOOKS/Edit/5 — Apărarea 3: [Bind] (comentată; nu previne pierderea lui Description/Year la _context.Update)
+    //[HttpPost, ValidateAntiForgeryToken]
+    //public async Task<IActionResult> Edit(int id, [Bind("ID,Title,Price,AuthorID,GenreID")] Book book)
+    //{
+    //    if (id != book.ID) return NotFound();
+    //    _context.Update(book);
+    //    await _context.SaveChangesAsync();
+    //    return RedirectToAction(nameof(Index));
+    //}
+
+    // POST: BOOKS/Edit/5 — Apărarea 2: ViewModel (activă)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, BookEditViewModel vm)
     {
-        if (id != book.ID)
+        if (id != vm.ID) return NotFound();
+
+        if (!ModelState.IsValid)
         {
-            return NotFound();
+            ViewData["AuthorID"] = new SelectList(_context.Author, "ID", "FullName", vm.AuthorID);
+            ViewData["GenreID"] = new SelectList(_context.Genre, "ID", "Name", vm.GenreID);
+            return View(vm);
         }
 
-        if (ModelState.IsValid)
-        {
-            try
-            {
-                _context.Update(book);
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!BookExists(book.ID))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
-            return RedirectToAction(nameof(Index));
-        }
-        return View(book);
+        var book = await _context.Book.FindAsync(id);
+        if (book is null) return NotFound();
+
+        book.Title = vm.Title;
+        book.Year = vm.Year;
+        book.Price = vm.Price;
+        book.Description = vm.Description;
+        book.AuthorID = vm.AuthorID;
+        book.GenreID = vm.GenreID;
+
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
     }
 
     // GET: BOOKS/Delete/5
