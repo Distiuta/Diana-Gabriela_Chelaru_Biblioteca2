@@ -1,9 +1,10 @@
 using Biblioteca2.Api;
 using Biblioteca2.Data;
-using Biblioteca2.Models;           // <-- ADĂUGAT
+using Biblioteca2.Models;
+using Biblioteca2.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.ML;      // <-- ADĂUGAT
+using Microsoft.Extensions.ML;
 using OllamaSharp;
 using Scalar.AspNetCore;
 
@@ -21,12 +22,21 @@ builder.Services.AddOpenApi();      // generează documentul OpenAPI (/openapi/v
 IChatClient chat = new OllamaApiClient(new Uri("http://localhost:11434"), "llama3.2");
 builder.Services.AddChatClient(chat);
 
-// Modelul ML.NET pentru recomandări  <-- ADĂUGAT
+// Modelul ML.NET pentru recomandări
 builder.Services
     .AddPredictionEnginePool<BookRating, BookRatingPrediction>()
     .FromFile(modelName: "BookRecommender",
               filePath: "MLModels/BookRecommender.zip",
               watchForChanges: true);
+
+// Modelul ML.NET pentru clasificarea genului (Misiunea 4)
+builder.Services
+    .AddPredictionEnginePool<BookText, GenrePrediction>()
+    .FromFile(modelName: "GenreClassifier",
+              filePath: "MLModels/GenreClassifier.zip",
+              watchForChanges: true);
+
+builder.Services.AddScoped<RecommenderTrainer>();
 
 var app = builder.Build();
 
@@ -54,6 +64,44 @@ app.MapPost("/api/v2/books/{id:int}/pitch", async (int id, LibraryContext db, IC
 
 app.MapGet("/api/v2/ask", async (string q, IChatClient ai) =>
     (await ai.GetResponseAsync(q)).Text);
+
+// Endpoint recomandări + Cold Start (Misiunea 3)
+app.MapGet("/api/v2/readers/{id:int}/recommendations",
+    async (int id, int? top, LibraryContext db,
+           PredictionEnginePool<BookRating, BookRatingPrediction> pool) =>
+    {
+        var n = Math.Clamp(top ?? 5, 1, 20);
+
+        var rated = await db.Rating.Where(r => r.ReaderId == id)
+                                   .Select(r => r.BookID).ToListAsync();
+        var candidates = await db.Book.AsNoTracking()
+            .Where(b => !rated.Contains(b.ID))
+            .Select(b => new { b.ID, b.Title }).ToListAsync();
+
+        var recs = candidates
+            .Select(b => new RecommendationDto(b.ID, b.Title,
+                pool.Predict("BookRecommender",
+                    new BookRating { UserId = id, BookId = b.ID }).Score, false))
+            .Where(r => !float.IsNaN(r.Score))
+            .OrderByDescending(r => r.Score)
+            .Take(n).ToList();
+
+        if (recs.Count == 0) // cold start
+        {
+            // REGULA R3: cea mai mare medie, cu minimum N evaluări (N = 170)
+            int minRatings = 170;
+            recs = await db.Rating.AsNoTracking()
+                .GroupBy(r => new { r.BookID, r.Book.Title })
+                .Where(g => g.Count() >= minRatings)
+                .OrderByDescending(g => g.Average(x => x.Stars))
+                .Take(n)
+                .Select(g => new RecommendationDto(g.Key.BookID, g.Key.Title, (float)g.Average(x => x.Stars), true))
+                .ToListAsync();
+        }
+
+        return TypedResults.Ok(recs);
+    })
+.WithTags("Recomandări");
 
 app.MapControllers();
 
