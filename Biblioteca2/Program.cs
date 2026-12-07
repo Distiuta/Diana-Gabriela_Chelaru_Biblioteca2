@@ -38,12 +38,17 @@ builder.Services
 
 builder.Services.AddScoped<RecommenderTrainer>();
 
+// Servicii gRPC (Misiunea 2)
+builder.Services.AddGrpc();
+builder.Services.AddScoped<RecommendationService>();
+
 var app = builder.Build();
 
 app.MapOpenApi();
 app.MapScalarApiReference();        // activează interfața web la /scalar
 
 app.MapLibraryApi();
+app.MapGrpcService<RecommenderGrpcService>();
 
 // Cele două endpoint-uri AI
 app.MapPost("/api/v2/books/{id:int}/pitch", async (int id, LibraryContext db, IChatClient ai) =>

@@ -2,6 +2,7 @@
   <Folder Name="/Solution Items/">
     <File Path="D:/05_BIG DATA/lab3 - 02DEC26/Misiunea1.http" />
   </Folder>
+  <Project Path="Biblioteca.Client/Biblioteca.Client.csproj" Id="dd68ad0e-96ae-436c-8425-5977c5892aaa" />
   <Project Path="Biblioteca.ML.Genre/Biblioteca.ML.Genre.csproj" Id="b80de9d1-d890-411a-b8bc-2ddd212fe330" />
   <Project Path="Biblioteca.ML.Training/Biblioteca.ML.Training.csproj" Id="12307efc-20a4-4aad-8089-8d4097a298ab" />
   <Project Path="Biblioteca2/Biblioteca2.csproj" />
