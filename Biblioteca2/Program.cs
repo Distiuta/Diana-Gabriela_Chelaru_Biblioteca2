@@ -8,6 +8,7 @@ using Microsoft.Extensions.ML;
 using OllamaSharp;
 using Scalar.AspNetCore;
 
+
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("LibraryContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.");
 
@@ -42,6 +43,11 @@ builder.Services.AddScoped<RecommenderTrainer>();
 builder.Services.AddGrpc();
 builder.Services.AddScoped<RecommendationService>();
 
+// Server MCP
+builder.Services.AddMcpServer()
+    .WithHttpTransport()
+    .WithToolsFromAssembly();
+
 var app = builder.Build();
 
 app.MapOpenApi();
@@ -49,6 +55,7 @@ app.MapScalarApiReference();        // activează interfața web la /scalar
 
 app.MapLibraryApi();
 app.MapGrpcService<RecommenderGrpcService>();
+app.MapMcp("/mcp");
 
 // Cele două endpoint-uri AI
 app.MapPost("/api/v2/books/{id:int}/pitch", async (int id, LibraryContext db, IChatClient ai) =>
