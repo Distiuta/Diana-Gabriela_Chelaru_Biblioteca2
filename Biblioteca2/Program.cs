@@ -48,6 +48,11 @@ builder.Services.AddMcpServer()
     .WithHttpTransport()
     .WithToolsFromAssembly();
 
+// Servicii RAG (Misiunea 2)
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(
+    new OllamaApiClient(new Uri("http://localhost:11434"), "embeddinggemma"));
+builder.Services.AddSingleton<DocumentIndex>();
+
 var app = builder.Build();
 
 app.MapOpenApi();
@@ -122,6 +127,10 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<LibraryContext>();
     db.Database.Migrate();          // aplică migrările (înlocuiește Update-Database)
     LibrarySeed.Seed(db);
+
+    // Construim indexul RAG o singură dată, la pornire (câteva secunde).
+    var index = scope.ServiceProvider.GetRequiredService<DocumentIndex>();
+    await index.BuildAsync(db, Path.Combine(app.Environment.ContentRootPath, "Docs", "regulament.md"));
 }
 
 // Configure the HTTP request pipeline.
