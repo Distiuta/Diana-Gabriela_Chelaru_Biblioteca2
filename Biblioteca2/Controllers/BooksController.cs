@@ -1,4 +1,5 @@
 using Biblioteca2.Models;
+using Biblioteca2.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -11,17 +12,22 @@ public class BooksController : Controller
 {
     private readonly LibraryContext _context;
     private readonly ILogger<BooksController> _logger;
+    private readonly SqlQueryCounter _queryCounter;
 
-    public BooksController(LibraryContext context, ILogger<BooksController> logger)
+    public BooksController(LibraryContext context, ILogger<BooksController> logger, SqlQueryCounter queryCounter)
     {
         _context = context;
         _logger = logger;
+        _queryCounter = queryCounter;
     }
 
-    // GET: BOOKS (Misiunea 3 - versiunea 4: paginare + sortare + căutare + [V3] A4 filtru după autor)
+    // GET: BOOKS (Proiect Întrebarea #6: proiecție Select + AsNoTracking + măsurare timp și nr. interogări)
     public async Task<IActionResult> Index(string? sortOrder, string? currentFilter,
                                            string? searchString, int? authorId, int? pageNumber)
     {
+        _queryCounter.Reset();
+        var sw = Stopwatch.StartNew();
+
         ViewData["CurrentSort"] = sortOrder;
         ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
         ViewData["AuthorSortParm"] = sortOrder == "author" ? "author_desc" : "author";
@@ -33,10 +39,11 @@ public class BooksController : Controller
         ViewData["CurrentFilter"] = searchString;
         ViewData["CurrentAuthor"] = authorId;
         ViewData["AuthorID"] = new SelectList(
-            _context.Author.OrderBy(a => a.LastName).ThenBy(a => a.FirstName),
+            _context.Author.AsNoTracking().OrderBy(a => a.LastName).ThenBy(a => a.FirstName),
             "ID", "FullName", authorId);
 
-        var books = _context.Book.AsQueryable();
+        // Strategia câștigătoare (C3): AsNoTracking + proiecție Select
+        var books = _context.Book.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrEmpty(searchString))
             books = books.Where(b => b.Title.Contains(searchString));
@@ -62,7 +69,13 @@ public class BooksController : Controller
                 b.Price, b.Orders.Count));
 
         const int pageSize = 9; // [V1] A4: 9 cărți pe pagină
-        return View(await PaginatedList<BookListItem>.CreateAsync(rows, pageNumber ?? 1, pageSize));
+        var model = await PaginatedList<BookListItem>.CreateAsync(rows, pageNumber ?? 1, pageSize);
+
+        sw.Stop();
+        ViewData["LoadTimeMs"] = sw.ElapsedMilliseconds;
+        ViewData["QueryCount"] = _queryCounter.Count;
+
+        return View(model);
     }
 
     // GET: BOOKS/Details/5

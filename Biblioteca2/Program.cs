@@ -12,7 +12,14 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("LibraryContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.");
 
-builder.Services.AddDbContext<LibraryContext>(options => options.UseSqlServer(connectionString));
+// Interceptor EF Core pentru numărarea interogărilor SQL (Proiect Întrebarea #6)
+builder.Services.AddScoped<SqlQueryCounter>();
+builder.Services.AddScoped<SqlQueryCountInterceptor>();
+builder.Services.AddScoped<BookLoadBenchmark>();
+
+builder.Services.AddDbContext<LibraryContext>((sp, options) =>
+    options.UseSqlServer(connectionString)
+           .AddInterceptors(sp.GetRequiredService<SqlQueryCountInterceptor>()));
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -120,6 +127,15 @@ app.MapGet("/api/v2/readers/{id:int}/recommendations",
     })
 .WithTags("Recomandări");
 
+// Endpoint benchmark EF Core pentru 10.000 de cărți (Proiect Întrebarea #6)
+app.MapGet("/api/benchmark/10000", async (BookLoadBenchmark bench, IWebHostEnvironment env) =>
+{
+    var csvPath = Path.Combine(env.ContentRootPath, "carti_10000.csv");
+    int totalBooks = await bench.ImportCsvAsync(csvPath);
+    var results = await bench.RunAllAsync();
+    return Results.Ok(new { totalBooks, results });
+}).WithTags("Benchmark");
+
 app.MapControllers();
 
 using (var scope = app.Services.CreateScope())
@@ -128,9 +144,9 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();          // aplică migrările (înlocuiește Update-Database)
     LibrarySeed.Seed(db);
 
-    // Construim indexul RAG o singură dată, la pornire (câteva secunde).
+    // Comentat pentru a evita indexarea a 10.000 de cărți în Ollama la fiecare pornire
     var index = scope.ServiceProvider.GetRequiredService<DocumentIndex>();
-    await index.BuildAsync(db, Path.Combine(app.Environment.ContentRootPath, "Docs", "regulament.md"));
+    // await index.BuildAsync(db, Path.Combine(app.Environment.ContentRootPath, "Docs", "regulament.md"));
 }
 
 // Configure the HTTP request pipeline.

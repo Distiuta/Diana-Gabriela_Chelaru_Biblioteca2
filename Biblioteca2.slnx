@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path="D:/05_BIG DATA/lab3 - 02DEC26/Misiunea1.http" />
+    <File Path="RAPORT.md" />
   </Folder>
   <Project Path="Biblioteca.Agent/Biblioteca.Agent.csproj" Id="0a4cad48-1b40-4398-a0a5-b7ce5734c65a" />
   <Project Path="Biblioteca.Client/Biblioteca.Client.csproj" Id="dd68ad0e-96ae-436c-8425-5977c5892aaa" />
